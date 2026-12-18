@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Guardrail — AI agent spending monitor on Stellar</title>
+<style>
+  :root { --bg:#0b1020; --card:#141b31; --line:#243055; --txt:#e8ecf8; --mut:#93a0c4; --ok:#3ddc97; --bad:#ff6b6b; --acc:#6ea8ff; --warn:#ffc857; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:0 0 10px; color:var(--acc); }
+  .mut { color:var(--mut); font-size:12px; }
+  main { padding:18px 24px; display:grid; gap:16px; grid-template-columns: repeat(12, 1fr); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .kpis { grid-column: span 12; display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .kpi .v { font-size:24px; font-weight:700; margin-top:4px; }
+  .bar { height:10px; background:#0a0f1f; border-radius:6px; overflow:hidden; margin-top:8px; border:1px solid var(--line);}
+  .bar > div { height:100%; background:linear-gradient(90deg,var(--ok),var(--warn)); }
+  .left { grid-column: span 7; } .right { grid-column: span 5; }
+  .full { grid-column: span 12; }
+  @media (max-width: 900px) { .left, .right { grid-column: span 12; } }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mut); font-weight:600; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
+  a { color:var(--acc); text-decoration:none; } a:hover { text-decoration:underline; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; border:1px solid var(--line); }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  input, button, select { background:#0a0f1f; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-size:13px; }
+  button { cursor:pointer; background:#1d2a52; } button:hover { background:#263768; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:6px 0; }
+  ul { margin:4px 0; padding-left:18px; } li { margin:3px 0; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🛡️ Agent Guardrail — Spending controls for AI agents on Stellar</h1>
+    <div class="mut">Stellar Testnet · Contract: <a id="cid" class="mono" target="_blank"></a> · <span id="upd"></span></div>
+  </div>
+  <div class="mut" id="net"></div>
+</header>
+<main>
+  <section class="kpis" id="kpis"></section>
+
+
+  <section class="card full" id="x402box">
+    <h2>HTTP 402 payment flow (x402-style) through the Agent Guardrail contract</h2>
+    <div class="kpis" id="x402kpis" style="margin-bottom:10px"></div>
+    <div class="row">
+      <button onclick="x402run('valid')">▶ Agent buys the market brief (allowed)</button>
+      <button onclick="x402run('over-limit')">▶ Service asks 35 XLM (over per-transaction limit)</button>
+      <button onclick="x402run('not-allowlisted')">▶ Unknown service asks payment to a non-allowlisted address</button>
+      <button onclick="x402run('all')">▶ Run all 3 scenarios</button>
+      <span class="mut" id="x402svc"></span>
+    </div>
+    <pre id="x402out" class="mono" style="white-space:pre-wrap; background:#0a0f1f; border:1px solid var(--line); border-radius:8px; padding:8px; display:none"></pre>
+    <div style="display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));">
+      <div>
+        <div class="mut" style="margin-bottom:4px">HTTP 402 payments verified on-chain by the service (data unlocked)</div>
+        <table id="x402ok"><thead><tr><th>Time (ICT)</th><th>Service</th><th>Agent</th><th>XLM</th><th>Horizon</th><th>Transaction</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div>
+        <div class="mut" style="margin-bottom:4px">Warnings: agent blocked before signing a 402 request that breaks the policy</div>
+        <table id="x402blk"><thead><tr><th>Time (ICT)</th><th>Service</th><th>Recipient</th><th>XLM</th><th>Block reason</th></tr></thead><tbody></tbody></table>
+        <div class="mut" style="margin:8px 0 4px">Payment proofs refused by the service</div>
+        <table id="x402ref"><thead><tr><th>Time (ICT)</th><th>Service</th><th>Claimed hash</th><th>Refusal reason</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+    <div class="mut" style="margin-top:8px">Flow: call API → 402 with payment requirement → agent pre-checks by simulation → pays through the contract → retries with the transaction hash → service checks Soroban RPC and Horizon → 200. This is a transaction-hash proof variant, not a full implementation of the standard x402 spec.</div>
+  </section>
+
+  <section class="card left">
+    <h2>Contract events (read directly from the chain)</h2>
+    <table id="events"><thead><tr><th>Time (ICT)</th><th>Type</th><th>Details</th><th>Transaction</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="card right">
+    <h2>Active policy</h2>
+    <div id="policy" class="mono"></div>
+    <h2 style="margin-top:14px">Agents</h2>
+    <table id="agents"><thead><tr><th>Address</th><th>Status</th><th>Spent / daily limit</th></tr></thead><tbody></tbody></table>
+    <h2 style="margin-top:14px">Allowlisted recipients</h2>
+    <ul id="merchants"></ul>
+  </section>
+
+  <section class="card left">
+    <h2>Pre-check a payment (simulation, no fees)</h2>
+    <div class="row">
+      <select id="msel"></select>
+      <input id="mcustom" placeholder="or paste a recipient address G..." size="30">
+      <input id="amt" type="number" step="0.0000001" value="5" style="width:90px"> <span class="mut">XLM</span>
+      <button onclick="check()">Check</button>
+      <button onclick="demo()" id="demobtn">Agent tries a real Testnet payment</button>
+    </div>
+    <div id="chk" class="mono"></div>
+    <div class="mut">If the payment breaks the policy, no transaction is sent and the blocked attempt is written to the log below. The payment button only uses the Testnet test agent key.</div>
+  </section>
+
+  <section class="card right">
+    <h2>Blocked attempts log (stored locally)</h2>
+    <table id="rej"><thead><tr><th>Time (ICT)</th><th>Recipient</th><th>XLM</th><th>Reason</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="card full">
+    <h2>XLM flows in and out of the contract wallet (token transfer events via RPC) and recent owner/agent operations (Horizon Testnet)</h2>
+    <table id="pays"><thead><tr><th>Time (ICT)</th><th>Type</th><th>From</th><th>To</th><th>Amount</th><th>Transaction</th></tr></thead><tbody></tbody></table>
+    <table id="ops" style="margin-top:10px"><thead><tr><th>Time (ICT)</th><th>Account</th><th>Horizon operation</th><th>Result</th><th>Transaction</th></tr></thead><tbody></tbody></table>
+    <div class="mut" style="margin-top:8px">Scope: the dashboard tracks payments that go through the guardrail contract, the contract wallet token flows, and HTTP 402 payments verified by the demo service. Standard x402 (authorization entries + facilitator) and MPP channel payments are not classified yet.</div>
+  </section>
+
+  <section class="card full">
+    <h2>Testnet deployment evidence</h2>
+    <table id="proof"><thead><tr><th>Step</th><th>Transaction hash</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+<script>
+const X = 1e7;
+const EXPL_TX = h => "https://stellar.expert/explorer/testnet/tx/" + h;
+const EXPL_ACC = a => (a && a.startsWith("C") ? "https://stellar.expert/explorer/testnet/contract/" : "https://stellar.expert/explorer/testnet/account/") + a;
+const short = a => a ? a.slice(0, 5) + "…" + a.slice(-4) : "";
+const xl = v => (Number(v) / X).toLocaleString("en-US", {maximumFractionDigits: 7});
+const link = a => a ? '<a class="mono" target="_blank" href="' + EXPL_ACC(a) + '">' + short(a) + '</a>' : "";
+const txl = h => h ? '<a class="mono" target="_blank" href="' + EXPL_TX(h) + '">' + h.slice(0, 10) + '…</a>' : "";
+let snap = null;
+
+function kindLabel(e) {
+  if (e.kind === "paid") return '<span class="tag ok">Paid</span>';
+  if (e.kind === "funded") return '<span class="tag">Deposit</span>';
+  if (e.kind === "policy_changed") return '<span class="tag warn">Policy change</span>';
+  return '<span class="tag">' + e.kind + '</span>';
+}
+function detail(e) {
+  const d = e.detail || {};
+  if (e.kind === "paid") return "Agent " + link(e.agent) + " → " + link(e.merchant) + ": <b>" + xl(d.amount) + " XLM</b> · spent today " + xl(d.spent_today) + " · remaining " + xl(d.remaining_today);
+  if (e.kind === "funded") return link(e.from) + " deposited <b>" + xl(d.amount) + " XLM</b>";
+  if (e.kind === "policy_changed") {
+    const w = (e.topics || [])[0];
+    const m = {agent: "agent updated", allow: "recipient allowlist updated", limits: "limits changed", paused: "paused/unpaused"};
+    return (m[w] || w) + " (a=" + d.a + ", b=" + d.b + ")";
+  }
+  return JSON.stringify(d);
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/snapshot"); snap = await r.json(); render();
+  } catch (e) { document.getElementById("upd").textContent = "Lost connection to the dashboard server"; }
+}
+
+const REASON_EN = {0: "ok", 1: "already initialized", 2: "not initialized", 3: "wallet paused", 4: "invalid amount", 5: "agent not registered", 6: "agent disabled", 7: "recipient not allowlisted", 8: "over per-transaction limit", 9: "over agent daily limit", 10: "over wallet daily limit", 11: "rate limited (too many payments in the time window)", 12: "insufficient wallet balance", 13: "invalid config", 14: "cannot pay the contract itself", "-1": "transaction failed on-chain"};
+function reasonText(r) { return (r && r.code !== undefined && r.code !== null && REASON_EN[r.code]) ? REASON_EN[r.code] : (r ? r.reason : ""); }
+function render() {
+  renderX402(snap);
+  const s = snap, g = s.guardrail, dep = s.deployment;
+  const cid = document.getElementById("cid"); cid.textContent = s.contract_id; cid.href = EXPL_ACC(s.contract_id);
+  document.getElementById("upd").textContent = "Updated " + s.updated_ict + (s.warnings ? " · warnings: " + s.warnings.join("; ") : "");
+  if (s.horizon) document.getElementById("net").innerHTML = "Ledger #" + s.horizon.ledger + " at " + s.horizon.closed_at_ict + "<br>Successful txs " + s.horizon.tx_success + " · failed " + s.horizon.tx_failed + " · protocol version " + s.horizon.protocol;
+  if (g) {
+    const st = g.status;
+    const pct = st.daily_limit > 0 ? Math.min(100, 100 * st.spent_today / st.daily_limit) : 0;
+    document.getElementById("kpis").innerHTML = [
+      ["Contract wallet balance", xl(st.balance) + " XLM"],
+      ["Wallet daily limit", xl(st.daily_limit) + " XLM"],
+      ["Spent today", xl(st.spent_today) + " XLM"],
+      ["Remaining today", xl(st.remaining_today) + " XLM"],
+      ["Per-transaction limit", xl(st.per_tx_limit) + " XLM"],
+      ["Successful payments", st.payments_ok],
+      ["Status", st.paused ? '<span class="bad">PAUSED</span>' : '<span class="ok">Active</span>'],
+    ].map(k => '<div class="card kpi"><div class="mut">' + k[0] + '</div><div class="v">' + k[1] + '</div>' + (k[0] === "Spent today" ? '<div class="bar"><div style="width:' + pct + '%"></div></div>' : '') + '</div>').join("");
+    const c = g.config;
+    document.getElementById("policy").innerHTML = "Owner: " + link(c.owner) + "<br>Token: " + link(c.token) + " (test XLM)<br>Burst limit: at most " + c.max_payments_per_window + " payments / " + c.window_secs + " seconds per agent<br>Current day (UTC): " + st.day;
+    document.querySelector("#agents tbody").innerHTML = g.agents.map(a => '<tr><td>' + link(a.address) + '</td><td>' + (a.enabled ? '<span class="ok">enabled</span>' : '<span class="bad">disabled</span>') + '</td><td>' + xl(a.spent_today) + " / " + xl(a.daily_limit) + '</td></tr>').join("");
+    document.getElementById("merchants").innerHTML = g.merchants.map(m => '<li>' + link(m) + ' <span class="mono mut">' + m + '</span></li>').join("") || "<li class='mut'>None</li>";
+    const sel = document.getElementById("msel");
+    if (sel.options.length === 0) {
+      const opts = g.merchants.map(m => [m, "Allowlisted: " + short(m)]).concat([[dep.accounts.other.public, "Not allowlisted: " + short(dep.accounts.other.public)]]);
+      sel.innerHTML = opts.map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join("");
+    }
+  }
+  document.querySelector("#events tbody").innerHTML = (s.events || []).map(e => '<tr><td>' + e.time_ict + '</td><td>' + kindLabel(e) + '</td><td>' + detail(e) + '</td><td>' + txl(e.tx) + '</td></tr>').join("") || "<tr><td colspan=4 class='mut'>No events yet</td></tr>";
+  document.querySelector("#rej tbody").innerHTML = (s.rejections || []).map(r => '<tr><td>' + r.time_ict + '</td><td>' + link(r.merchant) + '</td><td>' + xl(r.amount) + '</td><td class="bad">' + reasonText(r) + '</td></tr>').join("") || "<tr><td colspan=4 class='mut'>No blocked attempts recorded</td></tr>";
+  document.querySelector("#ops tbody").innerHTML = ((s.horizon && s.horizon.account_operations) || []).map(o => '<tr><td>' + o.time_ict + '</td><td>' + (o.account === "owner" ? "owner" : "agent") + '</td><td>' + o.type + '</td><td>' + (o.ok ? '<span class="ok">success</span>' : '<span class="bad">failed</span>') + '</td><td>' + txl(o.tx) + '</td></tr>').join("");
+  { const f = (s.horizon && s.horizon.token_flows) || []; document.querySelector("#pays tbody").innerHTML = f.length ? f.map(p => '<tr><td>' + p.time_ict + '</td><td>token transfer</td><td>' + link(p.from) + '</td><td>' + link(p.to) + '</td><td>' + xl(p.detail.amount) + ' XLM</td><td>' + txl(p.tx) + '</td></tr>').join("") : "<tr><td colspan=6 class='mut'>None yet</td></tr>"; }
+  const rows = dep.transactions.map(t => [t.step, t.hash]).concat((dep.rejected_attempts_simulation || []).map(t => [t.step + " — BLOCKED (" + t.error + ")", null]));
+  document.querySelector("#proof tbody").innerHTML = rows.map(r => '<tr><td>' + r[0] + '</td><td>' + (r[1] ? '<a class="mono" target="_blank" href="' + EXPL_TX(r[1]) + '">' + r[1] + '</a>' : '<span class="mut">not submitted (simulation failed)</span>') + '</td></tr>').join("");
+  if (!s.demo_enabled) document.getElementById("demobtn").style.display = "none";
+}
+
+function merchant() { const c = document.getElementById("mcustom").value.trim(); return c || document.getElementById("msel").value; }
+async function check() {
+  const el = document.getElementById("chk"); el.textContent = "Checking…";
+  const r = await fetch("/api/check?merchant=" + encodeURIComponent(merchant()) + "&amount=" + encodeURIComponent(document.getElementById("amt").value) + "&log=1");
+  const j = await r.json();
+  el.innerHTML = j.error ? '<span class="bad">' + j.error + '</span>' : (j.ok ? '<span class="ok">✔ Allowed — the agent may pay</span>' : '<span class="bad">✖ Blocked: ' + reasonText(j) + ' (code ' + j.code + ')</span>');
+  load();
+}
+async function demo() {
+  const el = document.getElementById("chk"); el.textContent = "Sending payment request…";
+  const r = await fetch("/api/demo/pay", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({merchant: merchant(), amount: document.getElementById("amt").value})});
+  const j = await r.json();
+  el.innerHTML = j.error ? '<span class="bad">' + j.error + '</span>' : (j.ok ? '<span class="ok">✔ ' + j.reason + ' — ' + txl(j.tx) + '</span>' : '<span class="bad">✖ ' + j.reason + '</span>');
+  setTimeout(load, 1500);
+}
+
+function renderX402(s) {
+  const x = s.x402 || {};
+  const st = (s.guardrail && s.guardrail.status) || {};
+  document.getElementById("x402svc").textContent = "402 service: " + (x.service_up ? "running" : "not responding");
+  document.getElementById("x402kpis").innerHTML = [
+    ["Verified 402 payments", x.verified_count || 0],
+    ["Total XLM paid via 402", xl(x.verified_total_stroops || 0)],
+    ["Blocked 402 requests", x.blocked_count || 0],
+    ["Refused payment proofs", x.proofs_refused_count || 0],
+    ["Wallet budget left today", xl(st.remaining_today || 0) + " / " + xl(st.daily_limit || 0) + " XLM"],
+  ].map(k => '<div class="card kpi"><div class="mut">' + k[0] + '</div><div class="v" style="font-size:20px">' + k[1] + '</div></div>').join("");
+  const ok = x.verified || [];
+  document.querySelector("#x402ok tbody").innerHTML = ok.length ? ok.map(r => '<tr><td>' + r.time_ict + '</td><td>' + r.resource + '</td><td>' + link(r.agent) + '</td><td>' + xl(r.amount) + '</td><td>' + (r.horizon_confirmed ? '<span class="ok">confirmed</span>' : '') + '</td><td>' + txl(r.tx) + '</td></tr>').join("") : "<tr><td colspan=6 class='mut'>None yet</td></tr>";
+  const bl = x.blocked || [];
+  document.querySelector("#x402blk tbody").innerHTML = bl.length ? bl.map(r => '<tr><td>' + r.time_ict + '</td><td>' + (r.resource || r.source) + '</td><td>' + link(r.merchant) + '</td><td>' + xl(r.amount) + '</td><td class="bad">' + reasonText(r) + '</td></tr>').join("") : "<tr><td colspan=5 class='mut'>None yet</td></tr>";
+  const rf = x.proofs_refused || [];
+  document.querySelector("#x402ref tbody").innerHTML = rf.length ? rf.map(r => '<tr><td>' + r.time_ict + '</td><td>' + r.resource + '</td><td class="mono">' + String(r.claimed_tx || "").slice(0, 12) + '…</td><td class="warn">' + reasonText(r) + '</td></tr>').join("") : "<tr><td colspan=4 class='mut'>None yet</td></tr>";
+}
+async function x402run(scn) {
+  const out = document.getElementById("x402out"); out.style.display = "block";
+  out.textContent = "Running scenario " + scn + " on Testnet…";
+  try {
+    const r = await fetch("/api/demo/x402", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({scenario: scn})});
+    const j = await r.json();
+    out.textContent = j.error ? "Error: " + j.error : j.results.map(o => (o.steps || []).join("\n")).join("\n\n");
+  } catch (e) { out.textContent = "Error: " + e; }
+  load();
+}
+
+load(); setInterval(load, 6000);
+</script>
+</body>
+</html>

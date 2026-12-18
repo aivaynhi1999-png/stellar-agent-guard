@@ -1,0 +1,105 @@
+{
+  "network": "Stellar Testnet (Test SDF Network ; September 2015)",
+  "contract_id": "CDT34EHSWLKQHKRD7ONCILOITYEUUHYL734RVBYQ7RNNPWIAZRDAKEZD",
+  "wasm_hash": "c5ef97253e7581851c3479b3a9cd714329d4953a1bfe2a9a422e06d12e5a08f1",
+  "token": {
+    "name": "XLM (native Stellar Asset Contract)",
+    "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+  },
+  "policy_at_deploy": {
+    "daily_limit_xlm": 100,
+    "per_tx_limit_xlm": 30,
+    "max_payments_per_window": 5,
+    "window_secs": 3600,
+    "agent_daily_limit_xlm": 60
+  },
+  "accounts": {
+    "deployer": {
+      "public": "GD7NXULKZVMXSGFHMAJN5AVHJWB7IEBP46YAJFIQVWN3ISKNE576JIIV"
+    },
+    "owner": {
+      "public": "GCMPLWV7QBB7JZ2FHQZOJVZO3QDMI6PCARKLJKRLUU6MB6KMZSQ2LLMB"
+    },
+    "agent": {
+      "public": "GAW44EDAG5JCJLLNSW44ZLJGIKGOGD6UGVOY2OQY6ABMEKM23ORASQDI",
+      "label": "bot_research",
+      "daily_limit_xlm": 60
+    },
+    "merchant": {
+      "public": "GCLFXPYTQL2SEFW5MLBWDZ66QWXCW2B72XB7OISZWPOLWDEG6WRJN3QE",
+      "allowed": true
+    },
+    "other": {
+      "public": "GC6VK4XDJQ2HDIJLLQS7CFXTEVGY73JYUZTJI6RSYIPO4XW75VZYMA5R",
+      "allowed": false
+    },
+    "funder": {
+      "public": "GDNFKDRPT2EHOFDYLUDNX4Y6GYUAIIEI3OSYWPV3W3KXZQVTPRBNRZRJ"
+    },
+    "x402_agent": {
+      "public": "GBUPNPI6SD2GPYIMW5R5ZRSB5QF5J3SG7WZDY2LTCSHBAI2PCKMB5EKZ",
+      "label": "x402_agent",
+      "daily_limit_xlm": 20
+    }
+  },
+  "transactions": [
+    {
+      "step": "Upload contract wasm",
+      "hash": "fcff740493fafe46805c0bffd55275794ffbf9b59c5a9ac58cb51a002749bf65"
+    },
+    {
+      "step": "Deploy contract",
+      "hash": "00b363577559953ec9a11d65edc89b6be5a9fa05090f3fe6f321554a0558f70f"
+    },
+    {
+      "step": "Register agent bot_research, 60 XLM daily limit",
+      "hash": "23b969f365eb8f624bd137db409c3199a52f7573d57e806fc70494de5dadef86"
+    },
+    {
+      "step": "Allowlist merchant",
+      "hash": "956bc78572c9fa7a8f7b92c840fda370ff7d0b6182be8d66b4d5cc95792bdb4e"
+    },
+    {
+      "step": "Owner deposits 200 test XLM",
+      "hash": "37101a436a2612aef267577d98af004ca26829f69173afd7b1143c884df4dc39"
+    },
+    {
+      "step": "Agent pays 25 XLM to allowlisted recipient — SUCCESS",
+      "hash": "749955a7606ec787d457f16c5b77d4fb2e862d61b93e5e937f0c3b0de49a442c"
+    },
+    {
+      "step": "Agent pays 30 XLM — SUCCESS (daily total 55 XLM)",
+      "hash": "651f56868a6c9243e28be2af34e95bb803bff32261410b0374c9795b55e4a95c"
+    },
+    {
+      "step": "Register agent x402_agent, 20 XLM daily limit",
+      "hash": "f35204d25b06610b924082632dfd841cb162de75f3a6c60a454d02c988c7384a"
+    },
+    {
+      "step": "Change burst limit to 30 payments per hour",
+      "hash": "48ca8f46c471c817d8474fd1053a780f24b75b334353b86c6558167e4b5a5d60"
+    }
+  ],
+  "rejected_attempts_simulation": [
+    {
+      "step": "Pay 1 XLM to a non-allowlisted recipient",
+      "error": "Contract #7 MerchantNotAllowed"
+    },
+    {
+      "step": "Pay 35 XLM (over the 30 XLM per-transaction limit)",
+      "error": "Contract #8 OverPerTxLimit"
+    },
+    {
+      "step": "Pay 10 XLM after the agent spent 55/60 XLM that day",
+      "error": "Contract #9 OverAgentDailyLimit"
+    }
+  ],
+  "deploy_ledger": 6317750,
+  "policy_current": {
+    "daily_limit_xlm": 100,
+    "per_tx_limit_xlm": 30,
+    "max_payments_per_window": 30,
+    "window_secs": 3600,
+    "note": "Burst limit raised from 5 to 30 per hour on 19/12 00:21 ICT so repeated demo runs are not blocked"
+  }
+}
