@@ -2,6 +2,8 @@
 
 ![Agent Guardrail dashboard on Stellar Testnet](docs/dashboard-testnet-x402.png)
 
+**Demo video (English, narrated):** [Agent Guardrail for Stellar Soroban — Stellar Hacks: Full Orbit Demo](https://youtu.be/110j8DubXd4)
+
 Agent Guardrail is a Soroban smart contract that holds a budget for AI agents and enforces the owner's spending policy on-chain, plus a small HTTP 402 ("Payment Required") service and a live dashboard that show the policy working on Stellar **Testnet**.
 
 Built for **Stellar Hacks: Full Orbit** (DoraHacks). Everything below runs on Testnet with free test XLM from Friendbot. No real funds are involved.

@@ -1,4 +1,4 @@
-"""Tiện ích đọc chuỗi Stellar Testnet dùng chung (chỉ đọc, không giữ khóa)."""
+"""Shared read-only helpers for Stellar Testnet (no keys held)."""
 from __future__ import annotations
 
 import json
@@ -13,21 +13,21 @@ ICT = timezone(timedelta(hours=7))
 STROOP = 10_000_000
 
 ERRORS = {
-    0: "Hợp lệ",
-    1: "Đã khởi tạo rồi",
-    2: "Chưa khởi tạo",
-    3: "Ví đang tạm dừng khẩn cấp",
-    4: "Số tiền không hợp lệ",
-    5: "Tác nhân không được đăng ký",
-    6: "Tác nhân đang bị tắt",
-    7: "Người nhận không nằm trong danh sách duyệt",
-    8: "Vượt hạn mức mỗi giao dịch",
-    9: "Vượt hạn mức ngày của tác nhân",
-    10: "Vượt hạn mức ngày của cả ví",
-    11: "Chi quá dày (giới hạn số lần trong cửa sổ thời gian)",
-    12: "Số dư trong ví không đủ",
-    13: "Cấu hình không hợp lệ",
-    14: "Không được tự trả cho chính hợp đồng",
+    0: "OK",
+    1: "Already initialized",
+    2: "Not initialized",
+    3: "Wallet paused (emergency stop)",
+    4: "Invalid amount",
+    5: "Agent not registered",
+    6: "Agent disabled",
+    7: "Recipient not on allowlist",
+    8: "Exceeds per-transaction spending limit",
+    9: "Exceeds agent's daily spending limit",
+    10: "Exceeds wallet's daily spending limit",
+    11: "Rate limited (too many payments in the time window)",
+    12: "Insufficient wallet balance",
+    13: "Invalid config",
+    14: "Cannot pay the contract itself",
 }
 ERRORS_EN = {
     0: "ok", 1: "already initialized", 2: "not initialized", 3: "paused", 4: "invalid amount",
@@ -80,7 +80,7 @@ def check_payment(contract: str, source: str, agent: str, merchant: str, amount:
 
 
 def decode_invocation(envelope_xdr: str) -> dict | None:
-    """Lấy hợp đồng, tên hàm và tham số của lời gọi hợp đồng trong một giao dịch."""
+    """Get the contract, function name and arguments of the contract call in a transaction."""
     env = TransactionEnvelope.from_xdr(envelope_xdr, Network.TESTNET_NETWORK_PASSPHRASE)
     tx = env.transaction
     inner = getattr(tx, "inner_transaction", None) or tx
@@ -125,7 +125,7 @@ def decode_paid_events(contract_events_xdr: list) -> list[dict]:
 
 
 def fetch_transaction(tx_hash: str) -> dict:
-    """Đọc giao dịch từ Soroban RPC (trạng thái + sự kiện) và giải mã lời gọi."""
+    """Read a transaction from Soroban RPC (status + events) and decode the call."""
     res = rpc("getTransaction", {"hash": tx_hash})
     info = {"status": res.get("status"), "ledger": res.get("ledger"), "created_at": res.get("createdAt")}
     if res.get("envelopeXdr"):

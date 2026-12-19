@@ -149,7 +149,7 @@ async function load() {
   } catch (e) { document.getElementById("upd").textContent = "Lost connection to the dashboard server"; }
 }
 
-const REASON_EN = {0: "ok", 1: "already initialized", 2: "not initialized", 3: "wallet paused", 4: "invalid amount", 5: "agent not registered", 6: "agent disabled", 7: "recipient not allowlisted", 8: "over per-transaction limit", 9: "over agent daily limit", 10: "over wallet daily limit", 11: "rate limited (too many payments in the time window)", 12: "insufficient wallet balance", 13: "invalid config", 14: "cannot pay the contract itself", "-1": "transaction failed on-chain"};
+const REASON_EN = {0: "ok", 1: "already initialized", 2: "not initialized", 3: "wallet paused", 4: "invalid amount", 5: "agent not registered", 6: "agent disabled", 7: "recipient not on allowlist", 8: "exceeds per-transaction spending limit", 9: "exceeds agent's daily spending limit", 10: "exceeds wallet's daily spending limit", 11: "rate limited (too many payments in the time window)", 12: "insufficient wallet balance", 13: "invalid config", 14: "cannot pay the contract itself", "-1": "transaction failed on-chain"};
 function reasonText(r) { return (r && r.code !== undefined && r.code !== null && REASON_EN[r.code]) ? REASON_EN[r.code] : (r ? r.reason : ""); }
 function render() {
   renderX402(snap);

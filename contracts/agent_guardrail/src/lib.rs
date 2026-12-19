@@ -1,12 +1,13 @@
 #![no_std]
-//! Agent Guardrail — ví hợp đồng giới hạn chi tiêu cho tác nhân AI trên Stellar (Soroban).
+//! Agent Guardrail — a Soroban contract wallet that enforces spending limits for AI agents on Stellar.
 //!
-//! Chủ ví (owner) nạp token vào hợp đồng và đặt chính sách:
-//!   * hạn mức mỗi ngày (daily limit) và hạn mức mỗi giao dịch (per-tx limit);
-//!   * danh sách người nhận được duyệt (allowlist);
-//!   * một hoặc nhiều khóa tác nhân (agent) được phép chi, mỗi khóa có hạn mức ngày riêng;
-//!   * cửa sổ chống vòng lặp: tối đa N lần chi trong M giây cho mỗi tác nhân.
-//! Tác nhân chỉ gọi được `pay`; mọi lần bị từ chối đều phát sự kiện `rejected` để bảng theo dõi hiển thị.
+//! The owner deposits tokens into the contract and sets the policy:
+//!   * a daily limit and a per-transaction limit;
+//!   * an allowlist of recipients;
+//!   * one or more agent keys allowed to spend, each with its own optional daily limit;
+//!   * a burst window: at most N payments per M seconds per agent.
+//! Agents can only call `pay`. A `pay` that breaks the policy returns an error and reverts, so no
+//! on-chain `rejected` event is recorded; clients pre-check with `check` (simulation) and log blocks locally.
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Env, Symbol,
@@ -473,9 +474,9 @@ impl AgentGuardrail {
     }
 
     // ---------- tác nhân chi tiền ----------
-    /// Tác nhân trả `amount` cho `merchant`. Nếu vi phạm chính sách, phát sự kiện
-    /// `rejected` (được ghi lên chuỗi vì giao dịch vẫn thành công ở mức ghi nhận)
-    /// và trả lỗi. Dùng `simulate`/gọi thử ở client nếu không muốn tốn phí.
+    /// The agent pays `amount` to `merchant`. If the policy is violated, the call returns an
+    /// error and the whole invocation reverts, so no `rejected` event is stored on-chain.
+    /// Clients should pre-check with `check` / simulation to avoid signing a payment that will fail.
     pub fn pay(env: Env, agent: Address, merchant: Address, amount: i128) -> Result<i128, Error> {
         let c = cfg(&env)?;
         agent.require_auth();
